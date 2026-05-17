@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Image Compressor</title>
+<style>
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #1b1b1b, #2a2a2a);
+    margin: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.container {
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(16px);
+    padding: 40px;
+    border-radius: 22px;
+    width: 650px;
+    text-align: center;
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+}
+
+h2 { color: #f2f2f2; margin-bottom: 25px; }
+
+.upload-area {
+    border: 2px dashed rgba(255,255,255,0.35);
+    border-radius: 14px;
+    padding: 25px;
+    margin-bottom: 20px;
+    cursor: pointer;
+    background: rgba(255,255,255,0.08);
+    transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+.upload-area:hover {
+    background: rgba(255,255,255,0.14);
+    border-color: rgba(255,255,255,0.7);
+    transform: scale(1.02);
+}
+
+.images-container {
+    display: flex;
+    justify-content: center;
+    gap: 35px;
+    margin-top: 20px;
+    align-items: flex-start;
+}
+
+.images-container div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#preview, #compressedPreview {
+    width: 300px;
+    border-radius: 10px;
+    display: none;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    transition: transform 0.3s ease, box-shadow 0.3s ease, opacity 0.4s ease;
+    opacity: 0;
+}
+#preview:hover, #compressedPreview:hover {
+    transform: scale(1.05);
+    box-shadow: 0 15px 40px rgba(255,255,255,0.2);
+}
+
+.size-info {
+    color: #e0e0e0;
+    font-size: 14px;
+    margin-top: 8px; 
+    display: none;
+    text-align: center;
+}
+
+label {
+    display: block;
+    text-align: left;
+    font-size: 12px;
+    color: #d6d6d6;
+    margin: 15px 0 5px 0; 
+}
+
+input[type="number"] {
+    width: 100%;
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(0,0,0,0.25);
+    color: #fff;
+    margin-bottom: 10px;
+}
+
+button {
+    width: 100%;
+    padding: 14px;
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: transform 0.25s ease, background 0.25s ease, box-shadow 0.25s ease;
+}
+button:hover {
+    background: rgba(255,255,255,0.28);
+    transform: translateY(-3px);
+    box-shadow: 0 14px 35px rgba(0,0,0,0.7);
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Image Compressor</h2>
+
+<form id="compressForm">
+    <div class="upload-area" onclick="fileInput.click()">
+        <span id="text" style="color:#e0e0e0;">Click to select image</span>
+        <input type="file" id="fileInput" name="image" hidden required onchange="show(event)">
+    </div>
+
+    <div class="images-container">
+        <div>
+            <img id="preview" alt="Original Preview">
+            <div class="size-info" id="originalSizeInfo">Original Size: <span id="originalSize">0</span> KB</div>
+        </div>
+        <div>
+            <img id="compressedPreview" alt="Compressed Preview">
+            <div class="size-info" id="compressedSizeInfo">Compressed Size: <span id="compressedSize">0</span> KB</div>
+        </div>
+    </div>
+
+    <label>TARGET SIZE (KB)</label>
+    <input type="number" name="size" value="1" min="1" required>
+    <button type="submit">Compress</button>
+</form>
+</div>
+
+<script>
+let originalFileSize = 0;
+
+function show(e){
+    const file = e.target.files[0];
+    if(file){
+        text.innerText = file.name;
+        originalFileSize = (file.size/1024).toFixed(2);
+        document.getElementById('originalSize').innerText = originalFileSize;
+        document.getElementById('originalSizeInfo').style.display='block';
+
+        const reader = new FileReader();
+        reader.onload = ev => {
+            const preview = document.getElementById('preview');
+            preview.src = ev.target.result;
+            preview.style.display = "block";
+            setTimeout(() => { preview.style.opacity = 1; }, 50);
+        }
+        reader.readAsDataURL(file);
+    }
+}
+
+document.getElementById("compressForm").onsubmit = async function(e){
+    e.preventDefault();
+    const formData = new FormData(this);
+    const response = await fetch("compress",{method:"POST", body:formData});
+
+    if(response.ok){
+        const blob = await response.blob();
+        const compressedSizeKB = (blob.size/1024).toFixed(2);
+        document.getElementById('compressedSize').innerText = compressedSizeKB;
+        document.getElementById('compressedSizeInfo').style.display='block';
+
+        const url = URL.createObjectURL(blob);
+        const compressedPreview = document.getElementById('compressedPreview');
+        compressedPreview.src = url;
+        compressedPreview.style.display = "block";
+        setTimeout(() => { compressedPreview.style.opacity = 1; }, 50);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "compressed.jpg";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+    }
+}
+</script>
+
+</body>
+</html>
